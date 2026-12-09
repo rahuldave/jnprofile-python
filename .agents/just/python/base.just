@@ -6,15 +6,15 @@ python_run := "uv run --no-project --quiet --python '>=3.11' python"
 python_steps := quote(source_directory() / "steps.py")
 python_clean := quote(source_directory() / "clean.py")
 
-# Preview routine cleanup of obsolete cache files; --apply removes eligible items, and --json prints JSON lines
+# Preview orphan bytecode and old temporary Git indexes; --apply removes eligible items, --json prints decisions
 clean-cache *args:
     {{python_run}} -B {{python_clean}} cache "$@"
 
-# Preview explicit build cleanup and its rebuild cost; --help lists optional output and report resets
+# Preview bytecode cleanup; --tools, --coverage and --package add resets. Use --apply to remove
 clean-build *args:
     {{python_run}} -B {{python_clean}} build "$@"
 
-# Preview a local dependency reset from the lock file; --apply removes it, and --json prints JSON lines
+# Preview a local uv environment reset from uv.lock; --apply removes it. Reinstall with uv sync --locked
 clean-deps *args:
     {{python_run}} -B {{python_clean}} deps "$@"
 
