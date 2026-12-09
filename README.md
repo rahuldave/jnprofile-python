@@ -80,7 +80,14 @@ These settings name the clones that the checks use:
 
 CI runs `just check` on each push and each pull request, in `.github/workflows/verify.yml`. CI clones jnterfaces, agent_gest_git_skills and nossaifd at pinned commits. CI runs no agent.
 
-On each push to `main`, the job `release` of `.github/workflows/verify.yml` runs `just release` after the job `verify` passes. Only that job can write to the repository, to push the tag. So nobody tags by hand. The script is `scripts/release_tag.py`, a copy of the script of the gpa skill of agent_gest_git_skills. The section "Release tags" of its `docs/integration_delivery_workflow.md` gives the rules.
+On each push to `main`, the job `release` of `.github/workflows/verify.yml` runs `just release` after the job `verify` passes. It can write the release tag. So nobody tags by hand. The script is `scripts/release_tag.py`, a copy of the script of the gpa skill of agent_gest_git_skills. The section "Release tags" of its `docs/integration_delivery_workflow.md` gives the rules.
+
+The job `docs` also waits for `verify` on a push to `main`. Before publishing,
+it fetches `main` again and builds the site from that commit with `just docs-publish`.
+The command pushes the site to `gh-pages`, which GitHub Pages serves. The `docs` job has write permission separate
+from the release job. The `docs` job then requests a GitHub Pages build, because a push
+with the workflow token does not start that build. Pull requests run the
+checks and publish no site.
 
 On a machine, a test that needs a missing program or clone skips. In CI, such a test fails, so a missing program cannot pass the run. CI is on when the variable `CI` is set to a value other than empty, `false` and `0`.
 
