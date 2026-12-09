@@ -33,6 +33,21 @@ In a fix round, the pass of fixes after a review, run `just quick`. It runs
 installed, with no coverage. It is not a step of `just check`, so run
 `just check` once on the final tree.
 
+## Cleanup
+
+Cleanup needs jnterfaces 0.6.0 or later. In an installed project, run
+`just install --update` to get the current recipes. `just clean` then previews
+[shared workspace cleanup](https://rahuldave.github.io/jnterfaces/stack-guide.html#workspace-cleanup)
+and the Python profile's routine cleanup.
+`just clean --apply` removes the eligible items.
+
+Routine Python cleanup removes old bytecode whose source is gone, and old
+temporary Git index files created by profile commands. It keeps usable bytecode, environments,
+tool caches, reports and packaging outputs. For an explicit reset, use
+`just python::clean-build` or `just python::clean-deps`. Both preview by
+default. See [the cleanup recipes](docs/tools.md#cleanup) for their options
+and rebuild costs.
+
 ## What is here
 
 | Path | What it holds |

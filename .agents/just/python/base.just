@@ -4,6 +4,19 @@
 # in the environment of the project instead, which can have Python 3.9 or later
 python_run := "uv run --no-project --quiet --python '>=3.11' python"
 python_steps := quote(source_directory() / "steps.py")
+python_clean := quote(source_directory() / "clean.py")
+
+# Preview routine cleanup of obsolete cache files; --apply removes eligible items, and --json prints JSON lines
+clean-cache *args:
+    {{python_run}} -B {{python_clean}} cache "$@"
+
+# Preview explicit build cleanup and its rebuild cost; --help lists optional output and report resets
+clean-build *args:
+    {{python_run}} -B {{python_clean}} build "$@"
+
+# Preview a local dependency reset from the lock file; --apply removes it, and --json prints JSON lines
+clean-deps *args:
+    {{python_run}} -B {{python_clean}} deps "$@"
 
 # Install Python and every dependency into .venv, as the lockfile says
 setup:

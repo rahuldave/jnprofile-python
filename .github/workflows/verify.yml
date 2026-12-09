@@ -46,7 +46,7 @@ jobs:
             git clone --quiet "https://github.com/rahuldave/$name.git" "$packages/$name"
             git -C "$packages/$name" checkout --quiet "$commit"
           done <<'EOF'
-          jnterfaces 338ca39105397177d51fdc1bbb555b80f2bc22de
+          jnterfaces c3cc7877f81868ae8f781cfcfd7044bd1de86106
           nossaifd 7ab9e940bfdfad994008c1b00234572547ceaf9a
           EOF
           echo "SKILL_PACKAGES_DIR=$packages" >> "$GITHUB_ENV"

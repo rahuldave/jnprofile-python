@@ -1,6 +1,7 @@
 {
   "version": 1,
   "name": "python",
+  "cleanup": ["clean-cache"],
   "about": "a Python project with uv",
   "detect": [
     "pyproject.toml",

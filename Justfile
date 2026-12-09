@@ -24,16 +24,17 @@ release-check:
 # The lint of the Python scripts with ruff, and of the recipe files of the profile
 lint:
   {{ruff}} check .
-  python3 scripts/lint_recipes.py
+  uv run --no-project --quiet --python '>=3.11' python scripts/lint_recipes.py
 
 # Run the tests of the recipes of the profile, with real just, uv, git and pytest. The live lab installs the profile
 # with the installer of jnterfaces: JNTERFACES_INSTALLER, else ~/Projects/jnterfaces/scripts/install_stack.py
-test:
-  python3 -m unittest discover -s tests -q
+[positional-arguments]
+test *args:
+  uv run --no-project --quiet --python '>=3.11' python -m unittest discover -s tests -q "$@"
 
 # The live lab of api_rule.py alone
 live-api-rule:
-  python3 -m unittest discover -s tests -p 'test_live_*.py' -v
+  uv run --no-project --quiet --python '>=3.11' python -m unittest discover -s tests -p 'test_live_*.py' -v
 
 # The checker of nossaifd on each Markdown page of the repository. A hard note fails it
 prose-check:
