@@ -13,7 +13,7 @@ packages of the tool to a dependency group in `pyproject.toml`, adds its parts t
 
 | Tool | Packages, in the group | Recipes | Parts in config files | Lines in `.gitignore` and `.worktreedisposable` |
 |---|---|---|---|---|
-| none, always there | none | `setup`, `version`, `quick` | none | `.venv/`, `__pycache__/`, `*.pyc`; also `.local/`, `dist/`, `build/` in `.gitignore` |
+| none, always there | none | `setup`, `version`, `quick`, `clean-cache`, `clean-build`, `clean-deps` | none | `.venv/`, `__pycache__/`, `*.pyc`; also `.local/`, `dist/`, `build/` in `.gitignore` |
 | `lint` | ruff, in `lint` | `fmt`, `fmt-check`, `lint` | `ruff.toml` | `.ruff_cache/` |
 | `test` | pytest, pytest-cov, in `test` | `test`, `coverage-check`, `cov` | none | `.pytest_cache/`, `.coverage`, `htmlcov/`, `.jnprofile-python/` |
 | `integration` | pytest, pytest-cov, in `test` | `integration` | none | as for `test` |
@@ -22,6 +22,51 @@ packages of the tool to a dependency group in `pyproject.toml`, adds its parts t
 | `typecheck` | ty, in `lint` | `typecheck` | `ty.toml` | none |
 
 The default tools are `lint`, `test`, `docstring` and `api`.
+
+## Cleanup
+
+The profile needs jnterfaces 0.6.0 or later. After `just install --update`,
+the shared `just clean` command calls `just python::clean-cache` along with
+workspace cleanup. It previews changes. Add `--apply` to remove eligible
+items, or `--json` for one JSON object per decision. Workspace commands handle
+branch and worktree cleanup, as the
+[shared cleanup guide](https://rahuldave.github.io/jnterfaces/stack-guide.html#workspace-cleanup) describes.
+The Python profile handles generated files.
+
+| Command | What it selects | Cost of removal |
+|---|---|---|
+| `just python::clean-cache` | Recognized `.pyc` files in `__pycache__` whose source is gone; old temporary Git index files in `.jnprofile-python/` | None; usable bytecode stays |
+| `just python::clean-build` | Recognized bytecode in project source folders | Python recompiles the modules |
+| `just python::clean-build --tools` | Also pytest, Ruff and mypy caches in source folders | Tools rebuild their caches; pytest loses its last-failure state |
+| `just python::clean-build --coverage` | Also known coverage data, reports and run records | Rerun tests and coverage checks |
+| `just python::clean-build --package` | Also project-root `build/` and `dist/` | Rebuild distributions; keep release copies elsewhere |
+| `just python::clean-deps` | The local `.venv`, or local `UV_PROJECT_ENVIRONMENT`, with a recognized `uv.lock` | `uv sync --locked` reinstalls dependencies; unrecorded environment changes are lost |
+
+The build options can be combined. All three commands preview by default
+and accept `--apply`, `--json` and `--min-age HOURS`. The default minimum age
+is two hours, measured from the newest file or folder modification time in
+the selected item. An explicit build or dependency reset still needs
+`--apply`. The shared `just clean` calls only `clean-cache`.
+
+Stop tests, builds and package managers before applying cleanup. The command
+keeps recent files and skips all removals when a profile step has an
+unfinished `.pending` run record. Finish or rerun that step first. It keeps
+an active virtual environment too. These checks cannot detect every running
+program. The cleanup lock only prevents another cleanup writer for this
+profile in this checkout.
+
+Pending records are in `.jnprofile-python/`. The names `run.pending`,
+`integration-run.pending` and `prose-run.pending` identify `test`,
+`integration` and `api-prose-check`, respectively.
+
+Removal requires a Git project and an ignored item with no tracked files.
+Linked paths, paths outside the project, nested Git repositories and
+unreadable contents stay. The scan skips environments, installed packages,
+project metadata and output folders of other tools. Routine cleanup keeps
+reports, usable bytecode and tool caches. Custom output paths and global uv
+caches need their own policy. Dependency reset does not run `uv sync` or
+save changes made inside an environment; record dependencies with `uv add`
+before using it.
 
 ## Parts in shared files
 

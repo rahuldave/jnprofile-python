@@ -18,6 +18,46 @@ A fix round is one pass of fixes after a review. `just python::quick` gives an a
 
 The base adds `.venv/`, `.local/`, `__pycache__/`, `*.pyc`, `dist/` and `build/` to `.gitignore`. It adds `.venv/`, `__pycache__/` and `*.pyc` to `.worktreedisposable`. That file lists the ignored files that a command can make again. `just worktrees-prune` keeps a worktree that has ignored files, but it does not count these files.
 
+### Cleanup
+
+With jnterfaces 0.6.0 or later, run `just install --update` in an installed
+project to get these recipes. The shared `just clean` command calls the
+profile's `clean-cache` along with workspace cleanup. The shared layer
+handles branches and worktrees, as the
+[shared cleanup guide](https://rahuldave.github.io/jnterfaces/stack-guide.html#workspace-cleanup) describes.
+
+| Recipe | What it selects | Cost of removal |
+|---|---|---|
+| `just python::clean-cache` | Recognized `.pyc` files in `__pycache__` whose source is gone; old temporary Git index files in `.jnprofile-python/` | None; bytecode whose source exists stays |
+| `just python::clean-build` | Recognized bytecode in source folders | Python recompiles the modules |
+| `just python::clean-build --tools` | Also pytest, Ruff and mypy caches | Tools rebuild caches; pytest loses its last-failure state |
+| `just python::clean-build --coverage` | Also known coverage data, reports and run records | Rerun tests and coverage checks |
+| `just python::clean-build --package` | Also project-root `build/` and `dist/` | Rebuild distributions; keep release copies elsewhere |
+| `just python::clean-deps` | Local `.venv` or local `UV_PROJECT_ENVIRONMENT`, with a recognized `uv.lock` | `uv sync --locked` reinstalls dependencies; unrecorded environment changes are lost |
+
+Each recipe previews by default. Add `--apply` to remove eligible items,
+or `--json` for one JSON object per decision. Build options can be combined.
+`--min-age HOURS` changes the default minimum age of two hours. For a folder,
+the newest modification time of the folder or its contents sets its age.
+The shared `just clean` calls only `clean-cache`.
+
+Stop tests, builds and package managers before removal. Cleanup keeps recent
+items and an active virtual environment. An unfinished profile `.pending`
+run record blocks all removals; finish or rerun that step first. The cleanup
+lock prevents another cleanup writer for this profile in this checkout,
+but these checks cannot detect every running program.
+
+Pending records are in `.jnprofile-python/`. The names `run.pending`,
+`integration-run.pending` and `prose-run.pending` identify `test`,
+`integration` and `api-prose-check`, respectively.
+
+An item must be ignored by Git and contain no tracked files. Linked paths,
+external paths, nested Git repositories and unreadable contents stay. Routine
+cleanup keeps environments, usable bytecode, tool caches, reports and
+packaging outputs. Custom output paths and global uv caches need their own
+policy. Dependency reset does not run the restore command or save changes
+inside the environment; record dependencies with `uv add` first.
+
 ### version
 
 The release of agent_gest_git_skills gives a commit a tag, such as `v1.2.3`. The tag must agree with the version in the manifest of the project. For Python, the manifest is `pyproject.toml`. `just python::version` gives the release that version.
