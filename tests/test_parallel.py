@@ -35,10 +35,10 @@ TRACE = '''import json
 import os
 from pathlib import Path
 
-def record(group):
+def record(file):
     worker = os.environ['PYTEST_XDIST_WORKER']
     with Path('.jnprofile-python/workers.jsonl').open('a') as log:
-        log.write(json.dumps({'group': group, 'worker': worker}) + '\\n')
+        log.write(json.dumps({'file': file, 'worker': worker}) + '\\n')
 '''
 
 
@@ -122,11 +122,11 @@ class ParallelInstallTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         return result
 
-    def install(self, answer: str | None = None) -> None:
+    def install(self, answer: str | None = None, profile: Path = REPO) -> None:
         """Install only test tools, with an optional answer to the profile's question."""
         command = ['uv', 'run', '--quiet', '--script', str(self.installer), '--target', str(self.root),
                    '--defaults', '--profile', 'python', '--without', 'tasker,prose,lint,docstring,api,typecheck',
-                   '--clone', f'jnterfaces={self.installer.parents[1]}', '--clone', f'jnprofile-python={REPO}']
+                   '--clone', f'jnterfaces={self.installer.parents[1]}', '--clone', f'jnprofile-python={profile}']
         if answer is not None:
             command += ['--answer', f'parallel-tests={answer}']
         self.run_command(*command)
@@ -142,23 +142,76 @@ class ParallelInstallTests(unittest.TestCase):
         manifest = tomllib.loads((self.root / 'pyproject.toml').read_text())
         self.assertTrue(any(dep.startswith('pytest-xdist') for dep in manifest['dependency-groups']['test']))
         self.assertEqual(manifest['tool']['pytest']['ini_options']['addopts'],
-                         '-q --cov-append -n auto --dist=loadgroup')
+                         '-q --cov-append -n auto --dist=loadfile')
         self.install('no')
         manifest = tomllib.loads((self.root / 'pyproject.toml').read_text())
         self.assertFalse(any(dep.startswith('pytest-xdist') for dep in manifest['dependency-groups']['test']))
         self.assertEqual(manifest['tool']['pytest']['ini_options']['addopts'], '-q --cov-append')
 
+    def test_update_replaces_the_old_owned_distribution_and_remains_removable(self) -> None:
+        previous = Path(self.temp.name) / 'previous-profile'
+        self.run_command('git', 'clone', '--quiet', '--no-hardlinks', str(REPO), str(previous))
+        declaration = previous / 'profile.json'
+        profile = json.loads(declaration.read_text())
+        profile['tools']['parallel-tests']['arguments']['pyproject.toml']['tool.pytest.ini_options.addopts'] = [
+            '-n', 'auto', '--dist=loadgroup']
+        declaration.write_text(json.dumps(profile))
+        self.install('yes', profile=previous)
+        project = self.root / 'pyproject.toml'
+        self.assertEqual(tomllib.loads(project.read_text())['tool']['pytest']['ini_options']['addopts'],
+                         '-q --cov-append -n auto --dist=loadgroup')
+        for _ in range(2):
+            self.install()
+            self.assertEqual(tomllib.loads(project.read_text())['tool']['pytest']['ini_options']['addopts'],
+                             '-q --cov-append -n auto --dist=loadfile')
+        self.install('no')
+        self.assertEqual(tomllib.loads(project.read_text())['tool']['pytest']['ini_options']['addopts'],
+                         '-q --cov-append')
+
+    def test_update_preserves_a_previously_edited_and_declined_worker_choice(self) -> None:
+        previous = Path(self.temp.name) / 'previous-profile'
+        self.run_command('git', 'clone', '--quiet', '--no-hardlinks', str(REPO), str(previous))
+        declaration = previous / 'profile.json'
+        profile = json.loads(declaration.read_text())
+        profile['tools']['parallel-tests']['arguments']['pyproject.toml']['tool.pytest.ini_options.addopts'] = [
+            '-n', 'auto', '--dist=loadgroup']
+        declaration.write_text(json.dumps(profile))
+        self.install('yes', profile=previous)
+        project = self.root / 'pyproject.toml'
+        project.write_text(project.read_text().replace('-n auto', '-n 0'))
+        self.install(profile=previous)
+        before = tomllib.loads(project.read_text())['tool']['pytest']['ini_options']['addopts']
+        self.install()
+        self.assertEqual(tomllib.loads(project.read_text())['tool']['pytest']['ini_options']['addopts'], before)
+
     def test_parallel_test_and_coverage_check_merge_workers_and_integration_without_stale_shards(self) -> None:
         self.write('m.py', CODE)
         self.write('tests/trace.py', TRACE)
         self.write('tests/__init__.py', '')
-        for name in ('a', 'b'):
-            self.write(f'tests/test_{name}.py', 'import pytest\nfrom m import add\nfrom tests.trace import record\n\n'
-                       '@pytest.mark.xdist_group("fixed-port")\n'
-                       f'def test_{name}():\n    record("fixed-port")\n    assert add(1, 2) == 3\n')
+        self.write('tests/test_service.py', '''import pytest
+from m import add
+from tests.trace import record
+
+state = []
+
+@pytest.fixture(scope="module", autouse=True)
+def setup_once():
+    state.append("setup")
+
+def test_a():
+    assert state == ["setup"]
+    state.append("first")
+    record("service")
+    assert add(1, 2) == 3
+
+def test_b():
+    assert state == ["setup", "first"]
+    record("service")
+    assert add(2, 3) == 5
+''')
         for name in ('c', 'd'):
             self.write(f'tests/test_{name}.py', 'from m import mul\nfrom tests.trace import record\n\n'
-                       f'def test_{name}():\n    record("free")\n    assert mul(2, 3) == 6\n')
+                       f'def test_{name}():\n    record("{name}")\n    assert mul(2, 3) == 6\n')
         self.write('tests/integration/test_sub.py', 'from m import sub\n\ndef test_sub():\n    assert sub(4, 1) == 3\n')
         self.install('yes')
         self.run_command('just', 'install', 'integration', '--defaults', '--clone', f'jnprofile-python={REPO}')
@@ -171,7 +224,9 @@ class ParallelInstallTests(unittest.TestCase):
         self.assertFalse(stale_unit.exists())
         events = [json.loads(line) for line in (work / 'workers.jsonl').read_text().splitlines()]
         self.assertEqual({event['worker'] for event in events}, {'gw0', 'gw1'})
-        self.assertEqual(len({event['worker'] for event in events if event['group'] == 'fixed-port'}), 1)
+        service = [event for event in events if event['file'] == 'service']
+        self.assertEqual(len(service), 2)
+        self.assertEqual(len({event['worker'] for event in service}), 1)
         unit_report = ET.parse(work / 'coverage.xml')
         hit_lines = {int(line.attrib['number']) for item in unit_report.findall('.//class')
                      if item.attrib.get('filename') == 'm.py' for line in item.findall('./lines/line')

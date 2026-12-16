@@ -24,11 +24,11 @@ just uninstall lint
 ```
 
 Install asks whether to enable parallel tests. The default answer,
-`parallel-tests=no`, keeps serial runs. With jnterfaces 0.7.0 or later, use
+`parallel-tests=no`, keeps serial runs. With jnterfaces 0.7.1 or later, use
 `just install --answer parallel-tests=yes` to add pytest-xdist and
-`-n auto --dist=loadgroup` to pytest's `addopts`. Group tests that share a
-port or state before enabling it. See [parallel tests](tools.md#parallel-tests)
-for grouping, coverage and how to disable it.
+`-n auto --dist=loadfile` to pytest's `addopts`. Tests in one file stay on
+one worker. See [parallel tests](tools.md#parallel-tests) for resources shared
+across files, coverage and how to disable it.
 
 The machine needs `just` and `uv`. `uv` runs Python and the tools. To install Python and every dependency into `.venv`, run `just setup`.
 
