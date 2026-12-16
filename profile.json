@@ -63,6 +63,23 @@
     }
   },
   "tools": {
+    "parallel-tests": {
+      "question": {
+        "question": "Run Python tests in parallel with pytest-xdist? Group shared-state tests before enabling this.",
+        "answers": {
+          "no": "keep serial runs, with no worker startup overhead",
+        "yes": "use physical CPU cores and keep each xdist_group in one worker"
+        },
+        "default": "no"
+      },
+      "group": "test",
+      "packages": ["pytest-xdist"],
+      "arguments": {
+        "pyproject.toml": {
+          "tool.pytest.ini_options.addopts": ["-n", "auto", "--dist=loadgroup"]
+        }
+      }
+    },
     "lint": {
       "group": "lint",
       "packages": [

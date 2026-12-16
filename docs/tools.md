@@ -20,7 +20,7 @@ The base adds `.venv/`, `.local/`, `__pycache__/`, `*.pyc`, `dist/` and `build/`
 
 ### Cleanup
 
-With jnterfaces 0.6.0 or later, run `just install --update` in an installed
+With jnterfaces 0.7.0 or later, run `just install --update` in an installed
 project to get these recipes. The shared `just clean` command calls the
 profile's `clean-cache` along with workspace cleanup. The shared layer
 handles branches and worktrees, as the
@@ -131,6 +131,58 @@ The tool also adds the item `"."` to `tool.pytest.ini_options.pythonpath` in `py
 - **The files that do not count** are the test files and the files in `.agents`, `.claude` and `.codex`. The files that `.agents/generated.txt` or `.agents/coverage-exclude.txt` names do not count either. The step reads both lists from the parent commit, so a commit cannot exempt its own code with them. The config of coverage.py, such as `exclude_also` in `[tool.coverage.report]`, comes from the commit itself, so `test-review` judges each change to it.
 - **The report of the same run.** `test` saves the run ID of `just check`, `JLOG_RUN`, with the tree of the worktree. `coverage-check` reads the report only when both match. Otherwise it runs the tests first.
 - **The integration tests.** A line that only the integration tests run counts as run when two things are true. The project has the `integration` tool. The key `steps` of `.agents/stack.json` has `integration`, so `just check` runs it. Then `coverage-check` reads the reports of `test` and of `integration`, and a line counts as run when one of them runs it. When the report of `integration` is not from the same run, `coverage-check` runs the integration tests first.
+
+## parallel-tests
+
+Install asks `parallel-tests=yes|no`, with `no` as the default. Serial runs
+avoid worker startup cost and preserve tests that share state. The option
+needs jnterfaces 0.7.0 or later. Enable it with:
+
+```bash
+just install --answer parallel-tests=yes
+```
+
+This adds pytest-xdist to `[dependency-groups].test` in `pyproject.toml`.
+It appends `-n auto --dist=loadgroup` to `[tool.pytest.ini_options].addopts`,
+keeping existing arguments, whether the setting is a string or an array.
+`just install parallel-tests` enables the same option. The answer is saved,
+so later installs keep your choice.
+
+Before enabling it, group tests that share a fixed port or state:
+
+```python
+import pytest
+
+@pytest.mark.xdist_group("fixed-port")
+def test_service():
+    ...
+```
+
+Tests with the same group run on one worker. Unmarked tests can run on
+other workers at the same time, so mark every test that uses that resource.
+`-n auto` uses the physical CPU cores. Set
+`PYTEST_XDIST_AUTO_NUM_WORKERS=2` to limit it. Pass `-n 0` to run serially,
+for example `just test -n 0`. See the
+[xdist distribution guide](https://pytest-xdist.readthedocs.io/en/stable/distribution.html).
+
+`just test`, `just integration` and `just quick` use the setting. The
+internal `test-paths` command clears `addopts` and stays serial.
+[pytest-cov merges worker coverage](https://pytest-cov.readthedocs.io/en/latest/xdist.html)
+into `.jnprofile-python/coverage.xml`, or `integration.xml` for integration
+tests.
+
+Before each suite, the profile removes its base coverage data and
+all its worker shards in `.jnprofile-python/`. It clears `.coverage` and `.coverage.*` for unit tests;
+`.coverage-integration` and `.coverage-integration.*` for integration tests.
+The cleanup prevents a killed or failed run from contributing stale coverage,
+including when `--cov-append` is set. The other suite's data stays, so
+`just coverage-check` can use both reports.
+
+Disable it with `just install --answer parallel-tests=no` or
+`just uninstall parallel-tests`. Only packages and arguments that the
+installer added go. If `-n` or `--dist` options would remain in
+`[tool.pytest.ini_options].addopts` in `pyproject.toml`, remove those options
+before disabling the tool.
 
 ## integration
 

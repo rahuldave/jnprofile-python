@@ -183,6 +183,8 @@ def worktree_tree():
     second run at the same time changes. The folder of the reports never counts. A file that git cannot index, such
     as a nested repository with no commit, gives None, and git's message goes to the error output.
     """
+    if WORK.is_symlink():
+        raise SystemExit(f'steps.py: {WORK} must be a project directory, not a symbolic link')
     WORK.mkdir(parents=True, exist_ok=True)
     handle, name = tempfile.mkstemp(dir=WORK, suffix='.index')
     os.close(handle)
@@ -241,10 +243,19 @@ def begin(name, args):
     nothing, so the next step runs it again. The old report goes, so a failed run leaves none. Returns the exit
     code, always 0.
     """
+    if WORK.is_symlink():
+        raise SystemExit(f'steps.py: {WORK} must be a project directory, not a symbolic link')
     WORK.mkdir(parents=True, exist_ok=True)
     for path in (run_file(name), pending_file(name), REPORTS[name], DATA.get(name)):
         if path is not None:
             path.unlink(missing_ok=True)
+    # A killed xdist run can leave coverage.py worker shards. Each suite clears its own data family so that
+    # --cov-append cannot combine old worker data into a new report. The other suite's data stays intact.
+    data = DATA.get(name)
+    if data is not None:
+        for shard in WORK.glob(data.name + '.*'):
+            if shard.is_file() or shard.is_symlink():
+                shard.unlink()
     run, key = os.environ.get('JLOG_RUN', ''), run_key(name, args)
     tree = worktree_tree() if key is not None and run else None
     if tree:

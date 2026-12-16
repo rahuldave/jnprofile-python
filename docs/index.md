@@ -23,6 +23,13 @@ just install typecheck
 just uninstall lint
 ```
 
+Install asks whether to enable parallel tests. The default answer,
+`parallel-tests=no`, keeps serial runs. With jnterfaces 0.7.0 or later, use
+`just install --answer parallel-tests=yes` to add pytest-xdist and
+`-n auto --dist=loadgroup` to pytest's `addopts`. Group tests that share a
+port or state before enabling it. See [parallel tests](tools.md#parallel-tests)
+for grouping, coverage and how to disable it.
+
 The machine needs `just` and `uv`. `uv` runs Python and the tools. To install Python and every dependency into `.venv`, run `just setup`.
 
 In a fix round, the pass of fixes after a review, run `just quick`. It runs the format check, the lint, the type check and the unit tests of each installed tool, with no coverage. Run `just check` once on the final tree.
@@ -33,6 +40,7 @@ In a fix round, the pass of fixes after a review, run `just quick`. It runs the 
 |---|---|---|
 | `lint` | ruff | `just fmt`, `just fmt-check`, `just lint` |
 | `test` | pytest, pytest-cov | `just test`, `just coverage-check`, `just cov` |
+| `parallel-tests` | pytest-xdist, optional | Changes pytest runs; no recipe of its own |
 | `docstring` | none; uv runs interrogate | `just docstring-check` |
 | `typecheck` | ty | `just typecheck` |
 

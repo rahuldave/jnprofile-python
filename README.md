@@ -28,6 +28,22 @@ just uninstall lint
 
 The machine needs `just` and `uv`. `uv` runs Python and the tools.
 
+With jnterfaces 0.7.0 or later, install asks whether to run tests in
+parallel. The question is `parallel-tests=yes|no`, with `no` as the default.
+For a scripted install, use:
+
+```bash
+just install --profile python --answer parallel-tests=yes
+```
+
+This adds pytest-xdist to the `test` dependency group and appends
+`-n auto --dist=loadgroup` to pytest's `addopts`. Existing arguments stay.
+Answer `no` to keep serial runs, avoiding worker startup cost and changes
+to tests that share state. Group tests that share a port or state before
+enabling it; see [parallel tests](docs/tools.md#parallel-tests).
+`just install parallel-tests` enables the same option, and
+`just uninstall parallel-tests` removes what the installer added.
+
 In a fix round, the pass of fixes after a review, run `just quick`. It runs
 `fmt-check`, `lint`, `typecheck` and the unit tests, each only when its tool is
 installed, with no coverage. It is not a step of `just check`, so run
@@ -35,7 +51,7 @@ installed, with no coverage. It is not a step of `just check`, so run
 
 ## Cleanup
 
-Cleanup needs jnterfaces 0.6.0 or later. In an installed project, run
+The current profile needs jnterfaces 0.7.0 or later. In an installed project, run
 `just install --update` to get the current recipes. `just clean` then previews
 [shared workspace cleanup](https://rahuldave.github.io/jnterfaces/stack-guide.html#workspace-cleanup)
 and the Python profile's routine cleanup.
