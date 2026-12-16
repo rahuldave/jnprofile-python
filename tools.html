@@ -30,7 +30,7 @@
 <p>The base adds <code>.venv/</code>, <code>.local/</code>, <code>__pycache__/</code>, <code>*.pyc</code>, <code>dist/</code> and <code>build/</code> to <code>.gitignore</code>. It adds <code>.venv/</code>, <code>__pycache__/</code> and <code>*.pyc</code> to <code>.worktreedisposable</code>. That file lists the ignored files that a command can make again. <code>just worktrees-prune</code> keeps a worktree that has ignored files, but it does not count these files.</p>
 <section id="cleanup" class="level3">
 <h3 class="anchored" data-anchor-id="cleanup">Cleanup</h3>
-<p>With jnterfaces 0.7.0 or later, run <code>just install --update</code> in an installed
+<p>With jnterfaces 0.7.1 or later, run <code>just install --update</code> in an installed
 project to get these recipes. The shared <code>just clean</code> command calls the
 profile’s <code>clean-cache</code> along with workspace cleanup. The shared layer
 handles branches and worktrees, as the
@@ -218,21 +218,26 @@ so no new code reaches it.</p>
 <h2 class="anchored" data-anchor-id="parallel-tests">parallel-tests</h2>
 <p>Install asks <code>parallel-tests=yes|no</code>, with <code>no</code> as the default. Serial runs
 avoid worker startup cost and preserve tests that share state. The option
-needs jnterfaces 0.7.0 or later. Enable it with:</p>
+needs jnterfaces 0.7.1 or later. Enable it with:</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash">just install --answer parallel-tests<span class="op">=</span>yes</code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>This adds pytest-xdist to <code>[dependency-groups].test</code> in <code>pyproject.toml</code>.
-It appends <code>-n auto --dist=loadgroup</code> to <code>[tool.pytest.ini_options].addopts</code>,
+It appends <code>-n auto --dist=loadfile</code> to <code>[tool.pytest.ini_options].addopts</code>,
 keeping existing arguments, whether the setting is a string or an array.
 <code>just install parallel-tests</code> enables the same option. The answer is saved,
 so later installs keep your choice.</p>
-<p>Before enabling it, group tests that share a fixed port or state:</p>
+<p>Tests in the same file run on one worker, so module fixtures and setup state
+stay in that process. Different files can run at the same time. Keep their
+ports and shared state separate.</p>
+<p>For resources shared across files, override the scheduler with
+<code>just test --dist=loadgroup</code> and mark every test that uses the resource with
+the same group:</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span class="im">import</span> pytest
 
 <span class="at">@pytest</span><span class="op">.</span>mark<span class="op">.</span>xdist_group(<span class="st">&quot;</span><span class="st">fixed-port</span><span class="st">&quot;</span>)
 <span class="kw">def</span> <span class="fu">test_service</span>():
     <span class="op">.</span><span class="op">.</span><span class="op">.</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<p>Tests with the same group run on one worker. Unmarked tests can run on
-other workers at the same time, so mark every test that uses that resource.
+<p>The <code>xdist_group</code> mark groups tests only with <code>--dist=loadgroup</code>.
+Unmarked tests can still run on other workers.
 <code>-n auto</code> uses the physical CPU cores. Set
 <code>PYTEST_XDIST_AUTO_NUM_WORKERS=2</code> to limit it. Pass <code>-n 0</code> to run serially,
 for example <code>just test -n 0</code>. See the
@@ -253,6 +258,11 @@ including when <code>--cov-append</code> is set. The other suite’s data stays,
 installer added go. If <code>-n</code> or <code>--dist</code> options would remain in
 <code>[tool.pytest.ini_options].addopts</code> in <code>pyproject.toml</code>, remove those options
 before disabling the tool.</p>
+<p>Run <code>just install --update</code> to copy the current profile. With
+<code>parallel-tests=yes</code>, unchanged arguments added by the installer become
+<code>-n auto --dist=loadfile</code>. Your other arguments stay. Edited arguments stay
+unchanged, and deleted arguments stay absent. A saved <code>no</code> answer keeps
+serial runs.</p>
 </section>
 <section id="integration" class="level2">
 <h2 class="anchored" data-anchor-id="integration">integration</h2>
