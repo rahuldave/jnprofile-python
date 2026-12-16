@@ -20,7 +20,7 @@ The base adds `.venv/`, `.local/`, `__pycache__/`, `*.pyc`, `dist/` and `build/`
 
 ### Cleanup
 
-With jnterfaces 0.7.0 or later, run `just install --update` in an installed
+With jnterfaces 0.7.1 or later, run `just install --update` in an installed
 project to get these recipes. The shared `just clean` command calls the
 profile's `clean-cache` along with workspace cleanup. The shared layer
 handles branches and worktrees, as the
@@ -136,19 +136,25 @@ The tool also adds the item `"."` to `tool.pytest.ini_options.pythonpath` in `py
 
 Install asks `parallel-tests=yes|no`, with `no` as the default. Serial runs
 avoid worker startup cost and preserve tests that share state. The option
-needs jnterfaces 0.7.0 or later. Enable it with:
+needs jnterfaces 0.7.1 or later. Enable it with:
 
 ```bash
 just install --answer parallel-tests=yes
 ```
 
 This adds pytest-xdist to `[dependency-groups].test` in `pyproject.toml`.
-It appends `-n auto --dist=loadgroup` to `[tool.pytest.ini_options].addopts`,
+It appends `-n auto --dist=loadfile` to `[tool.pytest.ini_options].addopts`,
 keeping existing arguments, whether the setting is a string or an array.
 `just install parallel-tests` enables the same option. The answer is saved,
 so later installs keep your choice.
 
-Before enabling it, group tests that share a fixed port or state:
+Tests in the same file run on one worker, so module fixtures and setup state
+stay in that process. Different files can run at the same time. Keep their
+ports and shared state separate.
+
+For resources shared across files, override the scheduler with
+`just test --dist=loadgroup` and mark every test that uses the resource with
+the same group:
 
 ```python
 import pytest
@@ -158,8 +164,8 @@ def test_service():
     ...
 ```
 
-Tests with the same group run on one worker. Unmarked tests can run on
-other workers at the same time, so mark every test that uses that resource.
+The `xdist_group` mark groups tests only with `--dist=loadgroup`.
+Unmarked tests can still run on other workers.
 `-n auto` uses the physical CPU cores. Set
 `PYTEST_XDIST_AUTO_NUM_WORKERS=2` to limit it. Pass `-n 0` to run serially,
 for example `just test -n 0`. See the
@@ -183,6 +189,12 @@ Disable it with `just install --answer parallel-tests=no` or
 installer added go. If `-n` or `--dist` options would remain in
 `[tool.pytest.ini_options].addopts` in `pyproject.toml`, remove those options
 before disabling the tool.
+
+Run `just install --update` to copy the current profile. With
+`parallel-tests=yes`, unchanged arguments added by the installer become
+`-n auto --dist=loadfile`. Your other arguments stay. Edited arguments stay
+unchanged, and deleted arguments stay absent. A saved `no` answer keeps
+serial runs.
 
 ## integration
 
