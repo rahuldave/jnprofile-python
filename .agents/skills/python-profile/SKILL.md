@@ -16,6 +16,7 @@ packages of the tool to a dependency group in `pyproject.toml`, adds its parts t
 | none, always there | none | `setup`, `version`, `quick`, `clean-cache`, `clean-build`, `clean-deps` | none | `.venv/`, `__pycache__/`, `*.pyc`; also `.local/`, `dist/`, `build/` in `.gitignore` |
 | `lint` | ruff, in `lint` | `fmt`, `fmt-check`, `lint` | `ruff.toml` | `.ruff_cache/` |
 | `test` | pytest, pytest-cov, in `test` | `test`, `coverage-check`, `cov` | none | `.pytest_cache/`, `.coverage`, `htmlcov/`, `.jnprofile-python/` |
+| `parallel-tests` | pytest-xdist, in `test` | none; changes pytest runs | `-n auto --dist=loadgroup` in pytest `addopts` | none |
 | `integration` | pytest, pytest-cov, in `test` | `integration` | none | as for `test` |
 | `docstring` | none; uv runs interrogate | `docstring-check` | none | none |
 | `api` | none; uv runs smalldocs | `api-check`, `api-prose-check` | none | `.jnprofile-python/` |
@@ -23,9 +24,47 @@ packages of the tool to a dependency group in `pyproject.toml`, adds its parts t
 
 The default tools are `lint`, `test`, `docstring` and `api`.
 
+## Parallel tests
+
+The install question `parallel-tests=yes|no` defaults to `no`. Serial runs
+avoid worker startup cost and preserve tests that share state. Enabling it
+needs jnterfaces 0.7.0 or later. Use
+`just install --answer parallel-tests=yes` or `just install parallel-tests`.
+This adds pytest-xdist to the `test` dependency group and appends
+`-n auto --dist=loadgroup` to `[tool.pytest.ini_options].addopts` in
+`pyproject.toml`. Existing string or array arguments stay.
+
+Group tests that share a fixed port or state before enabling it:
+
+```python
+@pytest.mark.xdist_group("fixed-port")
+def test_service():
+    ...
+```
+
+All tests with that group run on one worker. Unmarked tests can run on
+other workers at the same time, so mark every test that uses the shared
+resource. `-n auto` uses the physical CPU cores. Set
+`PYTEST_XDIST_AUTO_NUM_WORKERS=2` to limit it, or pass `-n 0` to a recipe
+to run serially. See the [xdist guide](https://pytest-xdist.readthedocs.io/en/stable/distribution.html).
+
+`just test`, `just integration` and `just quick` read these pytest settings.
+The internal `test-paths` command clears `addopts` and stays serial.
+pytest-cov merges worker coverage into `coverage.xml`, or `integration.xml`
+for integration tests. Before each suite, the profile removes its base
+coverage data and all worker shards in `.jnprofile-python/`. It clears `.coverage.*`
+for unit tests, `.coverage-integration.*` for integration tests. The other
+suite's data stays, so `just coverage-check` can use both reports.
+
+`just install --answer parallel-tests=no` or
+`just uninstall parallel-tests` removes only packages and arguments that
+the installer added. If `-n` or `--dist` options would remain in
+`[tool.pytest.ini_options].addopts` in `pyproject.toml`, remove those options
+before disabling the tool.
+
 ## Cleanup
 
-The profile needs jnterfaces 0.6.0 or later. After `just install --update`,
+The profile needs jnterfaces 0.7.0 or later. After `just install --update`,
 the shared `just clean` command calls `just python::clean-cache` along with
 workspace cleanup. It previews changes. Add `--apply` to remove eligible
 items, or `--json` for one JSON object per decision. Workspace commands handle
