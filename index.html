@@ -8,6 +8,12 @@
 <p>Then add or remove a tool:</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash">just install typecheck
 just uninstall lint</code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Install asks whether to enable parallel tests. The default answer,
+<code>parallel-tests=no</code>, keeps serial runs. With jnterfaces 0.7.0 or later, use
+<code>just install --answer parallel-tests=yes</code> to add pytest-xdist and
+<code>-n auto --dist=loadgroup</code> to pytest’s <code>addopts</code>. Group tests that share a
+port or state before enabling it. See <a href="tools.html#parallel-tests">parallel tests</a>
+for grouping, coverage and how to disable it.</p>
 <p>The machine needs <code>just</code> and <code>uv</code>. <code>uv</code> runs Python and the tools. To install Python and every dependency into <code>.venv</code>, run <code>just setup</code>.</p>
 <p>In a fix round, the pass of fixes after a review, run <code>just quick</code>. It runs the format check, the lint, the type check and the unit tests of each installed tool, with no coverage. Run <code>just check</code> once on the final tree.</p>
 </section>
@@ -32,6 +38,11 @@ just uninstall lint</code></pre></div><button title="Copy to Clipboard" class="c
 <td><code>test</code></td>
 <td>pytest, pytest-cov</td>
 <td><code>just test</code>, <code>just coverage-check</code>, <code>just cov</code></td>
+</tr>
+<tr>
+<td><code>parallel-tests</code></td>
+<td>pytest-xdist, optional</td>
+<td>Changes pytest runs; no recipe of its own</td>
 </tr>
 <tr>
 <td><code>docstring</code></td>
